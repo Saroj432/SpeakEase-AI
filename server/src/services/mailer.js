@@ -1,18 +1,6 @@
-import nodemailer from 'nodemailer';
-
-// Needs EMAIL_USER (Gmail address) and EMAIL_PASS (Gmail App Password) in server/.env
-export const mailConfigured = () => !!(process.env.EMAIL_USER && process.env.EMAIL_PASS);
-
-let transporter = null;
-const getTransporter = () => {
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
-    });
-  }
-  return transporter;
-};
+// Sends mail through Brevo's HTTPS API.
+// Needs BREVO_API_KEY and EMAIL_USER (the sender address verified in Brevo).
+export const mailConfigured = () => !!(process.env.BREVO_API_KEY && process.env.EMAIL_USER);
 
 // Stops user input (like name) from being treated as HTML
 const escapeHtml = (value) =>
@@ -41,13 +29,19 @@ async function sendMail(to, subject, html, text) {
     console.log(`\n[DEV MAIL] To: ${to}\n[DEV MAIL] ${subject}\n[DEV MAIL] ${text}\n`);
     return;
   }
-  await getTransporter().sendMail({
-    from: `"SpeakEase AI" <${process.env.EMAIL_USER}>`,
-    to,
-    subject,
-    text,
-    html,
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sender: { name: 'SpeakEase AI', email: process.env.EMAIL_USER },
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      textContent: text,
+    }),
+    signal: AbortSignal.timeout(15000),
   });
+  if (!res.ok) throw new Error(`Brevo ${res.status}: ${await res.text()}`);
 }
 
 export const sendOtpMail = (to, otp, purpose) => {
