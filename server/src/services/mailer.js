@@ -42,6 +42,7 @@ async function sendMail(to, subject, html, text) {
     signal: AbortSignal.timeout(15000),
   });
   if (!res.ok) throw new Error(`Brevo ${res.status}: ${await res.text()}`);
+  console.log('Brevo accepted:', res.status, await res.text());
 }
 
 export const sendOtpMail = (to, otp, purpose) => {
